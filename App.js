@@ -12,6 +12,7 @@ import HomeScreen from './src/screens/HomeScreen';
 import MenuWhiteScreen from './src/screens/MenuWhiteScreen';
 import EventDetailsScreen from './src/screens/EventDetailsScreen';
 import MapViewScreen from './src/screens/MapViewScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
 
 export default function App() {
   // Luôn khởi đầu từ màn hình Splash theo đúng trình tự từ đầu đến cuối
@@ -102,6 +103,7 @@ export default function App() {
           onOpenMenu={() => setCurrentScreen('menuWhite')}
           onEventPress={() => setCurrentScreen('eventDetails')}
           onMapPress={() => setCurrentScreen('mapView')}
+          onProfilePress={() => setCurrentScreen('profile')}
         />
       )}
 
@@ -110,6 +112,7 @@ export default function App() {
         <MenuWhiteScreen
           onClose={() => setCurrentScreen('home')}
           onSignOut={() => setCurrentScreen('signin')}
+          onOpenProfile={() => setCurrentScreen('profile')}
         />
       )}
 
@@ -125,6 +128,14 @@ export default function App() {
         <MapViewScreen
           onBack={() => setCurrentScreen('home')}
           onEventPress={() => setCurrentScreen('eventDetails')}
+        />
+      )}
+
+      {/* 13. Màn hình Profile (Thông tin cá nhân) */}
+      {currentScreen === 'profile' && (
+        <ProfileScreen
+          userName={registeredUser?.fullName || 'Ashfak Sayem'}
+          onBack={() => setCurrentScreen('home')}
         />
       )}
     </View>

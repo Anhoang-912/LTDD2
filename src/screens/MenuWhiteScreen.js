@@ -10,7 +10,7 @@ import {
 import { Ionicons, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import HomeScreen from './HomeScreen';
 
-export default function MenuWhiteScreen({ onClose, onSignOut }) {
+export default function MenuWhiteScreen({ onClose, onSignOut, onOpenProfile }) {
   // Danh sách các mục trong Menu
   const menuItems = [
     { id: 'profile', label: 'My Profile', icon: 'person-outline' },
@@ -26,6 +26,8 @@ export default function MenuWhiteScreen({ onClose, onSignOut }) {
   const handlePressItem = (item) => {
     if (item.id === 'signout') {
       onSignOut?.();
+    } else if (item.id === 'profile') {
+      onOpenProfile?.();
     } else {
       alert(`Bạn chọn: ${item.label}`);
     }

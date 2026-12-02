@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,166 +7,440 @@ import {
   StyleSheet,
   SafeAreaView,
   Image,
-  ImageBackground,
   ScrollView,
   Platform,
-  Dimensions,
+  Alert,
+  StatusBar,
 } from 'react-native';
-import { Ionicons, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { WebView } from 'react-native-webview';
+import * as Location from 'expo-location';
+import { Ionicons } from '@expo/vector-icons';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+// Danh sách sự kiện mẫu có tọa độ thực tế tại TP.HCM
+const EVENTS_DATA = [
+  {
+    id: '1',
+    category: 'Food',
+    title: "Jo Malone London's Mother's Day Presents",
+    time: 'Wed, Apr 28 · 5:30 PM',
+    location: 'Radius Gallery - Quận 1, TP.HCM',
+    color: '#29D697',
+    lat: 10.7769,
+    lng: 106.7009,
+    image: require('../assets/image/home-2.png'),
+  },
+  {
+    id: '2',
+    category: 'Music',
+    title: 'International Band Music Concert',
+    time: 'Tue, Dec 14 · 4:00 PM',
+    location: 'Nhà hát Thành phố - Quận 1, TP.HCM',
+    color: '#5669FF',
+    lat: 10.7766,
+    lng: 106.7032,
+    image: require('../assets/image/event-detail-1.png'),
+  },
+  {
+    id: '3',
+    category: 'Sports',
+    title: 'Saigon City Marathon & Sports Fair',
+    time: 'Sun, May 02 · 6:00 AM',
+    location: 'Công viên 23/9 - Quận 1, TP.HCM',
+    color: '#EE684A',
+    lat: 10.7695,
+    lng: 106.6936,
+    image: require('../assets/image/event-card-2.png'),
+  },
+  {
+    id: '4',
+    category: 'Art',
+    title: 'Contemporary Art & Design Exhibition',
+    time: 'Sat, May 15 · 2:00 PM',
+    location: 'Bảo tàng Mỹ thuật - Quận 1, TP.HCM',
+    color: '#00CCD6',
+    lat: 10.7699,
+    lng: 106.6991,
+    image: require('../assets/image/home-2.png'),
+  },
+];
+
+const CATEGORIES = [
+  { id: 'All', label: 'All', color: '#5669FF', icon: 'apps-outline' },
+  { id: 'Sports', label: 'Sports', color: '#EE684A', icon: 'basketball-outline' },
+  { id: 'Music', label: 'Music', color: '#5669FF', icon: 'musical-note' },
+  { id: 'Food', label: 'Food', color: '#29D697', icon: 'restaurant-outline' },
+  { id: 'Art', label: 'Art', color: '#46CDFB', icon: 'color-palette-outline' },
+];
+
+// Nhúng Google Maps Tile (Đường phố, Vệ tinh, Địa hình) qua Leaflet để chạy ngay trên Expo Go không cần API Key
+const GOOGLE_MAP_HTML = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body, #map {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #E5E3DF;
+    }
+    .leaflet-control-attribution { display: none !important; }
+    .custom-pin {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.2s ease;
+    }
+    .custom-pin.active {
+      transform: scale(1.18);
+    }
+    .pin-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      border: 2px solid #FFFFFF;
+    }
+    .pin-arrow {
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top-width: 7px;
+      border-top-style: solid;
+      margin-top: -1px;
+    }
+    .user-dot {
+      width: 16px;
+      height: 16px;
+      background: #4285F4;
+      border: 3px solid #FFFFFF;
+      border-radius: 50%;
+      box-shadow: 0 0 12px rgba(66, 133, 244, 0.8);
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    var map = L.map('map', { zoomControl: false }).setView([10.774, 106.6985], 15);
+
+    // Sử dụng trực tiếp lớp bản đồ Google Maps (m: Đường phố chuẩn, y: Vệ tinh + tên đường, p: Địa hình)
+    var layers = {
+      roadmap: L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=vi&x={x}&y={y}&z={z}', {
+        subdomains: ['0', '1', '2', '3'],
+        maxZoom: 20
+      }),
+      hybrid: L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=vi&x={x}&y={y}&z={z}', {
+        subdomains: ['0', '1', '2', '3'],
+        maxZoom: 20
+      }),
+      terrain: L.tileLayer('https://mt{s}.google.com/vt/lyrs=p&hl=vi&x={x}&y={y}&z={z}', {
+        subdomains: ['0', '1', '2', '3'],
+        maxZoom: 20
+      })
+    };
+
+    var currentLayer = layers.roadmap.addTo(map);
+    var markersGroup = L.layerGroup().addTo(map);
+    var userMarker = null;
+
+    function getSvgIcon(category) {
+      if (category === 'Food') {
+        return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>';
+      }
+      if (category === 'Music') {
+        return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+      }
+      if (category === 'Sports') {
+        return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M4.93 4.93l14.14 14.14"/><path d="M19.07 4.93L4.93 19.07"/></svg>';
+      }
+      return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>';
+    }
+
+    window.updateMarkers = function(eventsJson, selectedId) {
+      markersGroup.clearLayers();
+      eventsJson.forEach(function(ev) {
+        var activeClass = ev.id === selectedId ? 'active' : '';
+        var iconHtml = '<div class="custom-pin ' + activeClass + '">' +
+          '<div class="pin-box" style="background:' + ev.color + '">' + getSvgIcon(ev.category) + '</div>' +
+          '<div class="pin-arrow" style="border-top-color:' + ev.color + '"></div>' +
+        '</div>';
+
+        var customIcon = L.divIcon({
+          html: iconHtml,
+          className: '',
+          iconSize: [38, 46],
+          iconAnchor: [19, 46]
+        });
+
+        var marker = L.marker([ev.lat, ev.lng], { icon: customIcon }).addTo(markersGroup);
+        marker.on('click', function() {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SELECT_EVENT', id: ev.id }));
+        });
+      });
+    };
+
+    window.flyToLocation = function(lat, lng) {
+      map.flyTo([lat, lng], 16, { duration: 0.6 });
+    };
+
+    window.setMapLayer = function(layerKey) {
+      map.removeLayer(currentLayer);
+      currentLayer = layers[layerKey] || layers.roadmap;
+      currentLayer.addTo(map);
+    };
+
+    window.showUserLocation = function(lat, lng) {
+      if (userMarker) map.removeLayer(userMarker);
+      var dotIcon = L.divIcon({
+        html: '<div class="user-dot"></div>',
+        className: '',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
+      });
+      userMarker = L.marker([lat, lng], { icon: dotIcon }).addTo(map);
+      map.flyTo([lat, lng], 16, { duration: 0.6 });
+    };
+  </script>
+</body>
+</html>
+`;
 
 export default function MapViewScreen({ onBack, onEventPress }) {
-  const [activeCategory, setActiveCategory] = useState('Sports');
-  const [selectedPin, setSelectedPin] = useState('food'); // 'food', 'music', 'art', 'sports'
+  const webViewRef = useRef(null);
 
-  // Danh mục bộ lọc nổi phía trên
-  const categories = [
-    { id: 'Sports', label: 'Sports', color: '#EE684A', icon: 'basketball-outline' },
-    { id: 'Music', label: 'Music', color: '#5669FF', icon: 'musical-note' },
-    { id: 'Food', label: 'Food', color: '#29D697', icon: 'restaurant-outline' },
-    { id: 'Art', label: 'Art', color: '#46CDFB', icon: 'color-palette-outline' },
-  ];
+  const [isMapReady, setIsMapReady] = useState(false);
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [searchText, setSearchText] = useState('');
+  const [selectedEvent, setSelectedEvent] = useState(EVENTS_DATA[0]);
+  const [bookmarkedIds, setBookmarkedIds] = useState(['1']);
+  const [layerIndex, setLayerIndex] = useState(0); // 0: Google Maps chuẩn, 1: Vệ tinh, 2: Địa hình
 
-  // Danh sách các điểm ghim (pin) trên bản đồ
-  const mapPins = [
-    { id: 'food', type: 'Food', color: '#29D697', icon: 'restaurant', top: '30%', left: '58%' },
-    { id: 'music', type: 'Music', color: '#5669FF', icon: 'musical-notes', top: '38%', left: '24%' },
-    { id: 'art', type: 'Art', color: '#00CCD6', icon: 'color-palette', top: '46%', left: '66%' },
-    { id: 'sports', type: 'Sports', color: '#EE684A', icon: 'basketball', top: '54%', left: '34%' },
-  ];
+  const layerKeys = ['roadmap', 'hybrid', 'terrain'];
+
+  // Lọc danh sách sự kiện theo danh mục & từ khóa tìm kiếm
+  const filteredEvents = EVENTS_DATA.filter((item) => {
+    const matchCategory = activeCategory === 'All' || item.category === activeCategory;
+    const keyword = searchText.trim().toLowerCase();
+    const matchSearch =
+      !keyword ||
+      item.title.toLowerCase().includes(keyword) ||
+      item.location.toLowerCase().includes(keyword);
+    return matchCategory && matchSearch;
+  });
+
+  // Đồng bộ các ghim trên Google Map mỗi khi lọc hoặc đổi sự kiện chọn
+  useEffect(() => {
+    if (!isMapReady || !webViewRef.current) return;
+    const payload = JSON.stringify(
+      filteredEvents.map(({ id, category, color, lat, lng }) => ({ id, category, color, lat, lng }))
+    );
+    const selectedId = selectedEvent?.id || '';
+    webViewRef.current.injectJavaScript(
+      `window.updateMarkers(${payload}, "${selectedId}"); true;`
+    );
+  }, [isMapReady, activeCategory, searchText, selectedEvent]);
+
+  // Nhận sự kiện bấm ghim từ WebView gửi ra
+  const handleWebViewMessage = (event) => {
+    try {
+      const data = JSON.parse(event.nativeEvent.data);
+      if (data.type === 'SELECT_EVENT') {
+        const found = EVENTS_DATA.find((item) => item.id === data.id);
+        if (found) {
+          setSelectedEvent(found);
+          webViewRef.current?.injectJavaScript(
+            `window.flyToLocation(${found.lat}, ${found.lng}); true;`
+          );
+        }
+      }
+    } catch (e) {
+      // Bỏ qua nếu message không đúng định dạng JSON
+    }
+  };
+
+  // Xử lý chọn danh mục
+  const handleSelectCategory = (catId) => {
+    setActiveCategory(catId);
+    const firstMatch =
+      catId === 'All'
+        ? EVENTS_DATA[0]
+        : EVENTS_DATA.find((item) => item.category === catId);
+
+    if (firstMatch) {
+      setSelectedEvent(firstMatch);
+      webViewRef.current?.injectJavaScript(
+        `window.flyToLocation(${firstMatch.lat}, ${firstMatch.lng}); true;`
+      );
+    }
+  };
+
+  // Xử lý nút GPS: lấy vị trí thực của thiết bị qua expo-location
+  const handleLocateUser = async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Thiếu quyền vị trí', 'Vui lòng cấp quyền GPS để xem vị trí của bạn trên bản đồ.');
+        return;
+      }
+
+      const currentPos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+
+      const { latitude, longitude } = currentPos.coords;
+      webViewRef.current?.injectJavaScript(
+        `window.showUserLocation(${latitude}, ${longitude}); true;`
+      );
+    } catch (error) {
+      Alert.alert('Lỗi GPS', 'Không thể lấy vị trí hiện tại. Hãy bật GPS trên thiết bị.');
+    }
+  };
+
+  // Đổi lớp Google Maps: Đường phố -> Vệ tinh -> Địa hình
+  const handleToggleMapType = () => {
+    const nextIndex = (layerIndex + 1) % layerKeys.length;
+    setLayerIndex(nextIndex);
+    webViewRef.current?.injectJavaScript(
+      `window.setMapLayer("${layerKeys[nextIndex]}"); true;`
+    );
+  };
+
+  const handleToggleBookmark = (eventId) => {
+    setBookmarkedIds((prev) =>
+      prev.includes(eventId) ? prev.filter((id) => id !== eventId) : [...prev, eventId]
+    );
+  };
+
+  const isSelectedBookmarked = selectedEvent && bookmarkedIds.includes(selectedEvent.id);
 
   return (
     <View style={styles.container}>
-      {/* 1. HÌNH NỀN BẢN ĐỒ (MAP BACKGROUND) */}
-      <ImageBackground
-        source={require('../assets/image/map-bg.jpg')}
-        style={styles.mapBackground}
-        resizeMode="cover"
-      >
-        {/* CÁC ĐIỂM GHIM (PINS) TRÊN BẢN ĐỒ */}
-        {mapPins.map((pin) => {
-          const isSelected = selectedPin === pin.id;
-          return (
-            <TouchableOpacity
-              key={pin.id}
-              style={[
-                styles.pinWrapper,
-                { top: pin.top, left: pin.left },
-                isSelected && { transform: [{ scale: 1.15 }] },
-              ]}
-              activeOpacity={0.8}
-              onPress={() => setSelectedPin(pin.id)}
-            >
-              {/* Khối icon ghim bo góc */}
-              <View style={[styles.pinBox, { backgroundColor: pin.color }]}>
-                <Ionicons name={pin.icon} size={18} color="#FFFFFF" />
-              </View>
-              {/* Mũi nhọn phía dưới ghim */}
-              <View style={[styles.pinPointer, { borderTopColor: pin.color }]} />
-            </TouchableOpacity>
-          );
-        })}
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
-        {/* 2. PHẦN THANH TÌM KIẾM TRÊN CÙNG (TOP BAR) */}
-        <SafeAreaView style={styles.safeAreaTop}>
-          <View style={styles.topBar}>
-            {/* Ô tìm kiếm có nút quay lại */}
-            <View style={styles.searchBar}>
-              <TouchableOpacity onPress={onBack} style={styles.backBtn} activeOpacity={0.7}>
-                <Ionicons name="chevron-back" size={22} color="#120D26" />
+      {/* 1. BẢN ĐỒ GOOGLE MAPS CHẠY TRONG WEBVIEW */}
+      <WebView
+        ref={webViewRef}
+        originWhitelist={['*']}
+        source={{ html: GOOGLE_MAP_HTML }}
+        style={styles.map}
+        javaScriptEnabled={true}
+        domStorageEnabled={true}
+        mixedContentMode="always"
+        onLoadEnd={() => setIsMapReady(true)}
+        onMessage={handleWebViewMessage}
+      />
+
+      {/* 2. THANH TÌM KIẾM & BỘ LỌC DANH MỤC NỔI PHÍA TRÊN */}
+      <SafeAreaView style={styles.topOverlay} pointerEvents="box-none">
+        <View style={styles.topBar}>
+          <View style={styles.searchBar}>
+            <TouchableOpacity onPress={onBack} style={styles.backBtn} activeOpacity={0.7}>
+              <Ionicons name="chevron-back" size={22} color="#120D26" />
+            </TouchableOpacity>
+            <TextInput
+              placeholder="Find for food or restaurant..."
+              placeholderTextColor="#9B9B9B"
+              style={styles.searchInput}
+              value={searchText}
+              onChangeText={setSearchText}
+              returnKeyType="search"
+            />
+            {searchText.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchText('')} style={styles.clearBtn}>
+                <Ionicons name="close-circle" size={18} color="#9B9B9B" />
               </TouchableOpacity>
-              <TextInput
-                placeholder="Find for food or restaurant..."
-                placeholderTextColor="#9B9B9B"
-                style={styles.searchInput}
-              />
-            </View>
-
-            {/* Nút định vị GPS (Current Location) */}
-            <TouchableOpacity
-              style={styles.gpsBtn}
-              onPress={() => alert('Đang xác định vị trí của bạn...')}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="locate" size={22} color="#5669FF" />
-            </TouchableOpacity>
+            )}
           </View>
 
-          {/* DẢI NÚT DANH MỤC NỔI (SPORTS, MUSIC, FOOD) */}
-          <View style={styles.categoryContainer}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.categoryScroll}
-            >
-              {categories.map((cat) => {
-                const isSelected = activeCategory === cat.id;
-                return (
-                  <TouchableOpacity
-                    key={cat.id}
-                    style={[
-                      styles.categoryChip,
-                      isSelected && styles.categoryChipActive,
-                    ]}
-                    onPress={() => setActiveCategory(cat.id)}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons name={cat.icon} size={17} color={cat.color} style={{ marginRight: 6 }} />
-                    <Text style={styles.categoryLabel}>{cat.label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        </SafeAreaView>
+          <TouchableOpacity style={styles.gpsBtn} onPress={handleLocateUser} activeOpacity={0.8}>
+            <Ionicons name="locate" size={22} color="#5669FF" />
+          </TouchableOpacity>
+        </View>
 
-        {/* 3. NÚT LAYER / FILTER GÓC PHẢI DƯỚI */}
-        <TouchableOpacity
-          style={styles.layerFab}
-          onPress={() => alert('Bộ lọc lớp bản đồ')}
-          activeOpacity={0.85}
-        >
-          <View style={styles.layerInnerCircle}>
-            <Ionicons name="layers" size={18} color="#FFFFFF" />
-          </View>
-        </TouchableOpacity>
+        <View style={styles.categoryContainer}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryScroll}
+          >
+            {CATEGORIES.map((cat) => {
+              const isSelected = activeCategory === cat.id;
+              return (
+                <TouchableOpacity
+                  key={cat.id}
+                  style={[styles.categoryChip, isSelected && styles.categoryChipActive]}
+                  onPress={() => handleSelectCategory(cat.id)}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name={cat.icon}
+                    size={17}
+                    color={isSelected ? '#FFFFFF' : cat.color}
+                    style={{ marginRight: 6 }}
+                  />
+                  <Text style={[styles.categoryLabel, isSelected && styles.categoryLabelActive]}>
+                    {cat.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </SafeAreaView>
 
-        {/* 4. THẺ SỰ KIỆN NỔI DƯỚI CÙNG (BOTTOM EVENT CARD) */}
+      {/* 3. NÚT ĐỔI LỚP GOOGLE MAPS */}
+      <TouchableOpacity style={styles.layerFab} onPress={handleToggleMapType} activeOpacity={0.85}>
+        <View style={styles.layerInnerCircle}>
+          <Ionicons name="layers" size={18} color="#FFFFFF" />
+        </View>
+      </TouchableOpacity>
+
+      {/* 4. THẺ SỰ KIỆN NỔI Ở ĐÁY MÀN HÌNH */}
+      {selectedEvent && (
         <View style={styles.bottomCardWrapper}>
           <TouchableOpacity
             style={styles.bottomCard}
             activeOpacity={0.9}
-            onPress={onEventPress}
+            onPress={() => onEventPress?.(selectedEvent)}
           >
-            {/* Ảnh minh họa bên trái */}
-            <Image
-              source={require('../assets/image/home-2.png')}
-              style={styles.cardThumb}
-              resizeMode="cover"
-            />
+            <Image source={selectedEvent.image} style={styles.cardThumb} resizeMode="cover" />
 
-            {/* Thông tin sự kiện */}
             <View style={styles.cardBody}>
-              <Text style={styles.cardTime}>Wed, Apr 28 · 5:30 PM</Text>
+              <Text style={styles.cardTime}>{selectedEvent.time}</Text>
               <Text style={styles.cardTitle} numberOfLines={2}>
-                Jo Malone London's Mother's Day Presents
+                {selectedEvent.title}
               </Text>
               <View style={styles.cardLocRow}>
                 <Ionicons name="location-sharp" size={13} color="#747688" />
                 <Text style={styles.cardLocText} numberOfLines={1}>
-                  Radius Gallery - Santa Cruz, CA
+                  {selectedEvent.location}
                 </Text>
               </View>
             </View>
 
-            {/* Nút bookmark màu đỏ */}
-            <View style={styles.bookmarkBox}>
-              <Ionicons name="bookmark" size={16} color="#EB5757" />
-            </View>
+            <TouchableOpacity
+              style={styles.bookmarkBox}
+              onPress={() => handleToggleBookmark(selectedEvent.id)}
+              activeOpacity={0.7}
+            >
+              <Ionicons
+                name={isSelectedBookmarked ? 'bookmark' : 'bookmark-outline'}
+                size={18}
+                color="#EB5757"
+              />
+            </TouchableOpacity>
           </TouchableOpacity>
         </View>
-      </ImageBackground>
+      )}
     </View>
   );
 }
@@ -174,16 +448,18 @@ export default function MapViewScreen({ onBack, onEventPress }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#E5E5E5',
+    backgroundColor: '#E5E3DF',
   },
-  mapBackground: {
-    width: '100%',
-    height: '100%',
+  map: {
+    flex: 1,
   },
 
-  // 1. Top Bar & Search
-  safeAreaTop: {
-    paddingTop: Platform.OS === 'android' ? 36 : 10,
+  topOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 8 : 8,
   },
   topBar: {
     flexDirection: 'row',
@@ -213,6 +489,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#120D26',
   },
+  clearBtn: {
+    paddingLeft: 6,
+  },
   gpsBtn: {
     width: 48,
     height: 48,
@@ -226,7 +505,6 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
   },
 
-  // Dải nút danh mục
   categoryContainer: {
     marginTop: 14,
   },
@@ -247,48 +525,20 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   categoryChipActive: {
-    backgroundColor: '#F8F9FE',
-    borderWidth: 1,
-    borderColor: '#5669FF',
+    backgroundColor: '#5669FF',
   },
   categoryLabel: {
     fontSize: 14,
     fontWeight: '600',
     color: '#747688',
   },
-
-  // Điểm ghim (Pin Markers)
-  pinWrapper: {
-    position: 'absolute',
-    alignItems: 'center',
-  },
-  pinBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 5,
-  },
-  pinPointer: {
-    width: 0,
-    height: 0,
-    backgroundColor: 'transparent',
-    borderStyle: 'solid',
-    borderLeftWidth: 6,
-    borderRightWidth: 6,
-    borderTopWidth: 7,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
+  categoryLabelActive: {
+    color: '#FFFFFF',
   },
 
-  // Nút Layer Fab bên phải
   layerFab: {
     position: 'absolute',
-    bottom: 120,
+    bottom: 124,
     right: 20,
     width: 48,
     height: 48,
@@ -310,7 +560,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  // Thẻ sự kiện nổi phía dưới
   bottomCardWrapper: {
     position: 'absolute',
     bottom: 24,

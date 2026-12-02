@@ -9,10 +9,11 @@ import {
   ScrollView,
   Image,
   StatusBar,
+  Platform, // Dùng để kiểm tra Android/iOS nhằm căn lề trên chuẩn
 } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
 
-export default function HomeScreen({ onOpenMenu, onEventPress, onMapPress }) {
+export default function HomeScreen({ onOpenMenu, onEventPress, onMapPress, onProfilePress }) {
   const [activeCategory, setActiveCategory] = useState('Sports');
 
   // Danh sách các danh mục sự kiện
@@ -28,7 +29,8 @@ export default function HomeScreen({ onOpenMenu, onEventPress, onMapPress }) {
 
       {/* 1. PHẦN HEADER MÀU TÍM CONG */}
       <View style={styles.header}>
-        <SafeAreaView>
+        {/* Thêm safeAreaHeader để đẩy nút 3 gạch và hàng trên cùng xuống dưới thanh trạng thái */}
+        <SafeAreaView style={styles.safeAreaHeader}>
           {/* Hàng trên cùng: Nút 3 gạch (Mở menu), Địa chỉ, Chuông thông báo */}
           <View style={styles.topRow}>
             {/* Nút 3 gạch mở Menu White */}
@@ -215,10 +217,10 @@ export default function HomeScreen({ onOpenMenu, onEventPress, onMapPress }) {
           <Text style={styles.tabLabel}>Map</Text>
         </TouchableOpacity>
 
-        <View style={styles.tabItem}>
+        <TouchableOpacity style={styles.tabItem} onPress={onProfilePress} activeOpacity={0.7}>
           <Ionicons name="person-outline" size={21} color="#747688" />
           <Text style={styles.tabLabel}>Profile</Text>
-        </View>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -234,6 +236,10 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
     paddingBottom: 16,
+  },
+  // Đẩy nội dung header xuống dưới thanh trạng thái trên Android để nút 3 gạch không bị đè lên giờ
+  safeAreaHeader: {
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 12 : 0,
   },
   topRow: {
     flexDirection: 'row',
